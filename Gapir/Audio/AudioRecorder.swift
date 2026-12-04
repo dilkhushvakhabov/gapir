@@ -278,18 +278,9 @@ final class AudioRecorder: @unchecked Sendable {
         let capacity = AVAudioFrameCount((Double(input.frameLength) * context.ratio).rounded(.up)) + 64
         guard let output = AVAudioPCMBuffer(pcmFormat: context.targetFormat, frameCapacity: capacity) else { return }
 
-        // Hand the converter this one block; it keeps its resampler state between calls.
-        var provided = false
-        var conversionError: NSError?
-        let status = context.converter.convert(to: output, error: &conversionError) { _, inputStatus in
-            if provided {
-                inputStatus.pointee = .noDataNow
-                return nil
-            }
-            provided = true
-            inputStatus.pointee = .haveData
-            return input
-        }
+        // The converter keeps its resampler state between calls, so after this block the answer
+        // is "nothing more for now", not the end of the stream.
+        let (status, _) = context.converter.convert(input, into: output, thenReport: .noDataNow)
         guard status != .error, output.frameLength > 0, let channel = output.floatChannelData?[0] else { return }
         append(UnsafeBufferPointer(start: channel, count: Int(output.frameLength)), generation: context.generation)
     }
@@ -351,3 +342,48 @@ extension AudioRecorder {
     }
 }
 #endif
+
+// MARK: - Converting one buffer
+
+extension AVAudioConverter {
+    /// Converts `input` into `output` in one call.
+    ///
+    /// The converter asks for its input through a block: this hands it `input` once and then
+    /// answers `drained` (`.noDataNow` when more audio will follow, `.endOfStream` for a whole
+    /// file).
+    func convert(
+        _ input: AVAudioPCMBuffer, into output: AVAudioPCMBuffer, thenReport drained: AVAudioConverterInputStatus
+    ) -> (status: AVAudioConverterOutputStatus, error: NSError?) {
+        let source = SingleBuffer(input)
+        var error: NSError?
+        let status = convert(to: output, error: &error) { _, inputStatus in
+            guard let buffer = source.take() else {
+                inputStatus.pointee = drained
+                return nil
+            }
+            inputStatus.pointee = .haveData
+            return buffer
+        }
+        return (status, error)
+    }
+}
+
+/// One buffer for a converter's input block, given out once.
+///
+/// `convert(to:error:withInputFrom:)` calls its block during the call, before it returns, so
+/// this is never used from two threads at once. The macOS 26 SDK declares that block
+/// `@Sendable` all the same (the macOS 27 SDK no longer does), and there a captured `var` or
+/// buffer does not compile without warnings. That is the only reason this is a class marked
+/// `@unchecked Sendable`.
+private final class SingleBuffer: @unchecked Sendable {
+    private var buffer: AVAudioPCMBuffer?
+
+    init(_ buffer: AVAudioPCMBuffer) {
+        self.buffer = buffer
+    }
+
+    func take() -> AVAudioPCMBuffer? {
+        defer { buffer = nil }
+        return buffer
+    }
+}

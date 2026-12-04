@@ -123,17 +123,7 @@ enum SelfTest {
         guard let output = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: capacity) else {
             throw AudioRecorderError.converterUnavailable
         }
-        var delivered = false
-        var failure: NSError?
-        converter.convert(to: output, error: &failure) { _, status in
-            if delivered {
-                status.pointee = .endOfStream
-                return nil
-            }
-            delivered = true
-            status.pointee = .haveData
-            return input
-        }
+        let (_, failure) = converter.convert(input, into: output, thenReport: .endOfStream)
         if let failure { throw failure }
         guard let channel = output.floatChannelData?[0] else { return [] }
         return Array(UnsafeBufferPointer(start: channel, count: Int(output.frameLength)))
