@@ -38,7 +38,9 @@ no server, no audio sent anywhere.
 - **Out of the way.** Nothing is on screen until you hold the key. The capsule never takes
   keyboard focus and never catches a click.
 - **Private.** Gapir uses the network for two things only: downloading a model when you ask
-  for it, and asking GitHub once a day whether a newer version exists (which you can turn off).
+  for it, and keeping itself up to date from GitHub (which you can turn off).
+- **Updates itself.** A new version is downloaded and checked in the background; one click
+  installs it and brings Gapir back.
 - **Native.** Swift 6, SwiftUI and AppKit, no third-party Swift dependencies. Liquid Glass on
   macOS 26 and later, a material blur before.
 
@@ -83,7 +85,7 @@ Settings, About and Quit.
 | Model | Download another model or use your own file; which scripts to recognize; beam search on or off |
 | Capsule | At the bottom above the Dock, or at the top near the notch |
 | Interface | Uzbek or English; launch at login |
-| Updates | A daily check for a newer version, on by default. It only tells you: the menu shows the new version and opens its download page |
+| Updates | A daily check for a newer version, on by default. A new version is downloaded and checked, then Gapir asks: “Install and Relaunch” or “Later” |
 
 ### Uzbek spelling
 
@@ -107,9 +109,14 @@ What Gapir keeps: your settings, and the downloaded models in
 `~/Library/Application Support/Gapir/models/`. Recordings exist only in memory, and so does the
 last transcript, until you quit. There is no analytics.
 
-Once a day Gapir asks GitHub for the number of the latest release. The request says nothing
-about you or your Mac, nothing is downloaded or installed by itself, and Settings › General
-turns it off.
+Once a day Gapir asks GitHub for the number of the latest release, and downloads that release
+when it is newer. The requests say nothing about you or your Mac. Nothing is installed without
+asking, and Settings › General turns all of it off.
+
+A downloaded version is installed only if macOS confirms that it is Gapir, unchanged, signed
+with the same Developer ID as the copy that is running. If the installed copy cannot replace
+itself (it was built from source, or sits in a folder you may not write to), it only tells you
+about the new version and opens its page.
 
 ## Building from source
 
@@ -176,6 +183,7 @@ Debug builds of the app also take these launch arguments (run the binary inside 
 | `--demo-capsule` | Plays every capsule state with a made-up voice and prints where keyboard focus is. Add `--demo-hold listening\|processing\|done\|nospeech\|cancelled\|error`, `--demo-top`, `--demo-appearance light\|dark`, `--legacy-surface` |
 | `--show-settings`, `--settings-tab 0…3`, `--show-about`, `--onboarding-step 0…5`, `--no-onboarding` | Open or skip windows at launch |
 | `--check-update` | Asks GitHub for the latest release once, prints the answer and quits. `--pretend-version 0.0.1` sets the version it compares against |
+| `--self-update` | Lets this development build update itself and checks at launch, to try the updater out: run it on a **copy** of the app, with `--pretend-version`. `--install-update` installs without asking, `--update-from file.dmg` takes the update from a file, `--verify-update Some.app` only says whether that app would be accepted |
 
 Typing into other apps has to be tried by hand: hold the key in TextEdit, Notes, Safari,
 Chrome, VS Code, Telegram and Terminal.
@@ -199,9 +207,10 @@ run `scripts/release.sh`, then
 gh release create v0.1.1 dist/Gapir-0.1.1.dmg --title "Gapir 0.1.1" --notes "…"
 ```
 
-The tag must be `v` and the version: that is what installed copies compare their own version
-with. They look at the repository named by `GapirRepository` in `project.yml`; a fork puts its
-own there.
+The tag must be `v` and the version, and the disk image must keep the name the script gave it
+(`Gapir-0.1.1.dmg`): installed copies find the release by the tag and download exactly that
+file. They look at the repository named by `GapirRepository` in `project.yml`; a fork puts its
+own there, and its copies then accept only updates signed by the fork's own team.
 
 ## How it is put together
 
@@ -214,7 +223,8 @@ Gapir/
                 ModelCatalog, Gzip
   Output/       TextInjector (keystrokes or paste), TextPostProcessor, TextChunker
   Permissions/  PermissionsManager
-  Updates/      UpdateChecker (daily look at GitHub releases), ReleaseVersion
+  Updates/      UpdateChecker (daily look at GitHub releases), UpdateInstaller, UpdatePackage
+                (download, check, replace), CodeSignature, ReleaseVersion
   UI/           CapsulePanel, CapsuleView, WaveformView, TranscriptTicker, MenuBarController,
                 SettingsView, OnboardingView, AboutView
   Resources/    Localizable.xcstrings, InfoPlist.xcstrings, Assets

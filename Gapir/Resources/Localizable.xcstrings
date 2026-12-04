@@ -21,6 +21,16 @@
         }
       }
     },
+    "%@ versiyasini örnatiş…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Install Version %@…"
+          }
+        }
+      }
+    },
     "%@. Matn buferga nusxalandi." : {
       "localizations" : {
         "en" : {
@@ -321,6 +331,16 @@
         }
       }
     },
+    "Gapir %@ tayyor" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gapir %@ is ready"
+          }
+        }
+      }
+    },
     "Gapir erkin dastur: GNU General Public License, 3-versiya yoki undan keyingisi (GPL-3.0-or-later) asosida tarqatiladi. Heç qanday kafolat berilmaydi." : {
       "localizations" : {
         "en" : {
@@ -357,6 +377,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gapir recognizes speech with a tinyasr model. It is downloaded once and works offline from then on."
+          }
+        }
+      }
+    },
+    "Gapir yangilanişi" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gapir Update"
+          }
+        }
+      }
+    },
+    "Gapir özgarmadi. Yangi versiyani sahifadan yuklab olib, qölda örnatişingiz mumkin." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gapir was left as it was. You can download the new version from its page and install it by hand."
           }
         }
       }
@@ -521,12 +561,12 @@
         }
       }
     },
-    "Kuniga bir marta GitHub’dan yangi versiya bor-yöqligi söraladi; boşqa heç narsa yuborilmaydi. Yangilaniş özi örnatilmaydi." : {
+    "Kuniga bir marta GitHub’dan yangi versiya bor-yöqligi söraladi; boşqa heç narsa yuborilmaydi. Yangi versiya özi yuklab olinadi, lekin örnatişdan oldin sizdan söraladi." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Once a day Gapir asks GitHub whether there is a newer version; nothing else is sent. Updates are not installed by themselves."
+            "value" : "Once a day Gapir asks GitHub whether there is a newer version; nothing else is sent. A new version is downloaded by itself, but Gapir asks before installing it."
           }
         }
       }
@@ -831,6 +871,16 @@
         }
       }
     },
+    "Nimalar yangi?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What’s new?"
+          }
+        }
+      }
+    },
     "Nusxa oliş uçun bosing" : {
       "localizations" : {
         "en" : {
@@ -1061,6 +1111,16 @@
         }
       }
     },
+    "Sahifani oçiş" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open the Page"
+          }
+        }
+      }
+    },
     "Server xato qaytardi (%lld)" : {
       "localizations" : {
         "en" : {
@@ -1077,6 +1137,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "You have the latest version"
+          }
+        }
+      }
+    },
+    "Sizdagi versiya: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your version: %@"
           }
         }
       }
@@ -1351,12 +1421,62 @@
         }
       }
     },
+    "Yangi versiya tayyor: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New version ready: %@"
+          }
+        }
+      }
+    },
+    "Yangi versiya yuklab olindi va tekşirildi. Örnatiş uçun Gapir bir zumga yopilib, qayta oçiladi." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The new version has been downloaded and verified. To install it, Gapir will close for a moment and open again."
+          }
+        }
+      }
+    },
+    "Yangilaniş yuklab olinmoqda…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Downloading the update…"
+          }
+        }
+      }
+    },
     "Yangilanişlarni avtomatik tekşiriş" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Check for updates automatically"
+          }
+        }
+      }
+    },
+    "Yangilanişni örnatib bölmadi" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The update could not be installed"
+          }
+        }
+      }
+    },
+    "Yopiş" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close"
           }
         }
       }
@@ -1527,6 +1647,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Right Option (⌥)"
+          }
+        }
+      }
+    },
+    "Örnatilmoqda…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installing…"
+          }
+        }
+      }
+    },
+    "Örnatiş va qayta oçiş" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Install and Relaunch"
+          }
+        }
+      }
+    },
+    "Örnatiş…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Install…"
           }
         }
       }

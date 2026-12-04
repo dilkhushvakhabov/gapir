@@ -119,4 +119,5 @@ enum Log {
     static let asr = Logger(subsystem: subsystem, category: "asr")
     static let output = Logger(subsystem: subsystem, category: "output")
     static let ui = Logger(subsystem: subsystem, category: "ui")
+    static let updates = Logger(subsystem: subsystem, category: "updates")
 }

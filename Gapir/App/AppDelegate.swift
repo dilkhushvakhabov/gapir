@@ -18,6 +18,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             CapsuleDemo.run(environment: environment)
             return
         }
+        if let path = DebugOptions.verifyUpdate {
+            // Would the app at this path be accepted as an update of this copy?
+            let team = CodeSignature.teamOfRunningApp(requiringDeveloperID: false)
+            let requirement = team.flatMap { CodeSignature.requirement(team: $0, identifier: Bundle.main.bundleIdentifier ?? "") }
+            do {
+                guard let requirement else { throw CodeSignature.Failure(description: "this copy has no team") }
+                try CodeSignature.check(URL(fileURLWithPath: path), satisfies: requirement)
+                print("[Gapir update] accepted: \(path)")
+            } catch {
+                print("[Gapir update] refused: \(path): \(error)")
+            }
+            exit(0)
+        }
         if DebugOptions.checkUpdate {
             // Asks GitHub once and prints the answer: no hotkey, no model, no windows.
             Task { @MainActor in
@@ -38,14 +51,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menuBar = MenuBarController(environment: environment)
         environment.windows.installSettingsBridge()
 
-        // A permission granted while the app runs takes effect at once.
-        environment.permissions.onChange = { [weak environment] in
-            environment?.dictation.ensureHotkey()
+        var listensForHotkey = true
+        #if DEBUG
+        // A trial of the updater runs next to the copy in daily use: only one may dictate.
+        if DebugOptions.selfUpdate { listensForHotkey = false }
+        #endif
+        if listensForHotkey {
+            // A permission granted while the app runs takes effect at once.
+            environment.permissions.onChange = { [weak environment] in
+                environment?.dictation.ensureHotkey()
+            }
+            environment.dictation.ensureHotkey()
         }
-        environment.dictation.ensureHotkey()
         environment.models.loadSelectedModel()
         observeHotkeyChoice(environment)
+        environment.updates.installer.onReady = { [weak environment] in
+            #if DEBUG
+            if DebugOptions.installUpdate {
+                environment?.updates.installer.install()
+                return
+            }
+            #endif
+            environment?.windows.showUpdateWhenIdle()
+        }
         environment.updates.start()
+        #if DEBUG
+        if DebugOptions.selfUpdate { Task { await environment.updates.checkNow() } }
+        #endif
 
         var showsOnboarding = !environment.settings.onboardingCompleted
         #if DEBUG
@@ -90,6 +122,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 final class WindowCoordinator {
     private var onboardingWindow: NSWindow?
     private var aboutWindow: NSWindow?
+    private var updateWindow: NSWindow?
     private var fallbackSettingsWindow: NSWindow?
     private var bridgeHost: NSView?
     /// SwiftUI's own action for opening the `Settings` scene, captured from a hosted view.
@@ -126,6 +159,7 @@ final class WindowCoordinator {
             let candidates = NSApp.windows.filter { window in
                 window.isVisible && window.canBecomeKey
                     && window !== self.onboardingWindow && window !== self.aboutWindow
+                    && window !== self.updateWindow
                     && !(window is CapsulePanel) && window !== self.bridgeWindow
             }
             let settingsWindow = candidates.first { $0.identifier?.rawValue.contains("Settings") == true }
@@ -199,6 +233,57 @@ final class WindowCoordinator {
         if let aboutWindow { bringForward(aboutWindow) }
     }
 
+    // MARK: Update
+
+    /// The window that asks about a downloaded update.
+    ///
+    /// Opened by the user it comes forward like any window. When it comes up on its own it is
+    /// only put in front: whatever the user is typing into keeps the keyboard.
+    func showUpdate(byUser: Bool) {
+        if updateWindow == nil {
+            let controller = NSHostingController(
+                rootView: UpdateView { [weak self] in self?.closeUpdate() }
+                    .appEnvironment(.shared)
+            )
+            let window = NSWindow(contentViewController: controller)
+            window.styleMask = [.titled, .closable, .fullSizeContentView]
+            window.titlebarAppearsTransparent = true
+            window.titleVisibility = .hidden
+            window.title = String(localized: "Gapir yangilanişi")
+            window.isMovableByWindowBackground = true
+            window.isReleasedWhenClosed = false
+            window.isRestorable = false
+            // Stays visible until it is answered, like a dialog.
+            window.level = .floating
+            window.center()
+            updateWindow = window
+        }
+        guard let updateWindow else { return }
+        if byUser {
+            bringForward(updateWindow)
+        } else {
+            updateWindow.orderFrontRegardless()
+        }
+    }
+
+    /// Shows the update window as soon as no dictation is going on.
+    func showUpdateWhenIdle() {
+        let state = AppEnvironment.shared.state
+        guard state.phase != .idle else {
+            showUpdate(byUser: false)
+            return
+        }
+        withObservationTracking {
+            _ = state.phase
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.showUpdateWhenIdle() }
+        }
+    }
+
+    private func closeUpdate() {
+        updateWindow?.close()
+    }
+
     private func activate() {
         NSApp.activate()
     }
@@ -244,6 +329,14 @@ enum DebugOptions {
     static let checkUpdate = CommandLine.arguments.contains("--check-update")
     /// `--pretend-version <x.y.z>`: the version the update check compares against.
     static let pretendedVersion = string(after: "--pretend-version")
+    /// `--self-update`: let this development build replace itself, and check at launch.
+    static let selfUpdate = CommandLine.arguments.contains("--self-update")
+    /// `--install-update`: install a prepared update at once instead of asking.
+    static let installUpdate = CommandLine.arguments.contains("--install-update")
+    /// `--update-from <file.dmg>`: take the update from this disk image instead of GitHub.
+    static let updateSource = string(after: "--update-from")
+    /// `--verify-update <Some.app>`: say whether that app would be accepted as an update, and quit.
+    static let verifyUpdate = string(after: "--verify-update")
 
     private static func string(after flag: String) -> String? {
         let arguments = CommandLine.arguments

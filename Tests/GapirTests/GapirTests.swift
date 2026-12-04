@@ -544,10 +544,10 @@ struct ReleaseVersionTests {
         #expect(try !(version("0.1.0") > version("0.1.0")))
     }
 
-    @Test("GitHub's answer: only a newer release is an update")
+    @Test("Where \"latest\" leads: only a newer release is an update")
     func latestRelease() throws {
-        let json = Data(#"{"tag_name":"v0.2.0","html_url":"https://example.com/elsewhere","draft":false}"#.utf8)
-        let release = try LatestRelease.decode(json)
+        let page = try #require(URL(string: "https://github.com/someone/gapir/releases/tag/v0.2.0"))
+        let release = try #require(LatestRelease(page: page))
         #expect(release.tagName == "v0.2.0")
         #expect(release.update(over: try #require(ReleaseVersion("0.1.0")))?.description == "0.2.0")
         #expect(release.update(over: try #require(ReleaseVersion("0.2.0"))) == nil)
@@ -556,8 +556,76 @@ struct ReleaseVersionTests {
 
     @Test("A release whose tag is not a version is not an update")
     func strangeTag() throws {
-        let release = try LatestRelease.decode(Data(#"{"tag_name":"nightly"}"#.utf8))
+        let page = try #require(URL(string: "https://github.com/someone/gapir/releases/tag/nightly"))
+        let release = try #require(LatestRelease(page: page))
         #expect(release.update(over: try #require(ReleaseVersion("0.1.0"))) == nil)
-        #expect(throws: (any Error).self) { try LatestRelease.decode(Data(#"{"message":"Not Found"}"#.utf8)) }
+    }
+
+    @Test("An address that is not a release's page names no release", arguments: [
+        "https://github.com/someone/gapir/releases",
+        "https://github.com/someone/gapir/releases/latest",
+        "https://github.com/someone/gapir/releases/tag/",
+        "https://github.com/someone/gapir/tree/v9.9.9",
+        "https://github.com/login?return_to=/someone/gapir/releases/tag/v9.9.9",
+        "http://github.com/someone/gapir/releases/tag/v9.9.9",
+        "https://example.com/someone/gapir/releases/tag/v9.9.9",
+        "https://github.com.example.com/someone/gapir/releases/tag/v9.9.9",
+    ])
+    func notAReleasePage(address: String) throws {
+        #expect(LatestRelease(page: try #require(URL(string: address))) == nil)
+    }
+}
+
+@Suite("Where a release is, and who may have signed it")
+struct ReleaseLocationTests {
+    @Test("Addresses follow from the repository and the version")
+    func addresses() throws {
+        let version = try #require(ReleaseVersion("v0.1.2"))
+        let location = try #require(ReleaseLocation(repository: "someone/gapir", version: version))
+        #expect(location.tag == "v0.1.2")
+        #expect(location.diskImageName == "Gapir-0.1.2.dmg")
+        #expect(location.page?.absoluteString == "https://github.com/someone/gapir/releases/tag/v0.1.2")
+        #expect(location.diskImage?.absoluteString
+            == "https://github.com/someone/gapir/releases/download/v0.1.2/Gapir-0.1.2.dmg")
+    }
+
+    @Test("What is not owner/name is refused", arguments: [
+        "", "gapir", "a/b/c", "/gapir", "someone/", "some one/gapir", "someone/../gapir", "someone/gapir?x=1",
+        "someone/gapir#top", "evil.example/@someone",
+    ])
+    func rejectsRepository(repository: String) throws {
+        let version = try #require(ReleaseVersion("1.0"))
+        #expect(ReleaseLocation(repository: repository, version: version) == nil)
+    }
+
+    @Test("The requirement names the app, a Developer ID and the team")
+    func requirement() throws {
+        let text = try #require(CodeSignature.requirement(team: "AB12CD34EF", identifier: "uz.gapir.Gapir"))
+        #expect(text.hasPrefix("identifier \"uz.gapir.Gapir\" and anchor apple generic"))
+        #expect(text.contains("certificate 1[field.1.2.840.113635.100.6.2.6] exists"))
+        #expect(text.contains("certificate leaf[field.1.2.840.113635.100.6.1.13] exists"))
+        #expect(text.hasSuffix("certificate leaf[subject.OU] = \"AB12CD34EF\""))
+    }
+
+    @Test("Nothing odd gets into a requirement", arguments: [
+        ("", "uz.gapir.Gapir"), ("AB12CD34E", "uz.gapir.Gapir"), ("ab12cd34ef", "uz.gapir.Gapir"),
+        ("AB12CD34E\"", "uz.gapir.Gapir"), ("AB12 CD34E", "uz.gapir.Gapir"), ("AB12CD34EF", ""),
+        ("AB12CD34EF", "uz.gapir\" or anchor apple"), ("AB12CD34EF", "uz gapir"),
+    ])
+    func rejectsRequirementParts(team: String, identifier: String) {
+        #expect(CodeSignature.requirement(team: team, identifier: identifier) == nil)
+    }
+
+    @Test("An app that is not signed that way is refused")
+    func refusesOtherSigners() throws {
+        // Any app of the system's will do: it is signed by Apple, not with a Developer ID.
+        let calculator = URL(fileURLWithPath: "/System/Applications/Calculator.app")
+        try #require(FileManager.default.fileExists(atPath: calculator.path))
+        let requirement = try #require(CodeSignature.requirement(team: "AB12CD34EF", identifier: "com.apple.calculator"))
+        #expect(throws: CodeSignature.Failure.self) {
+            try CodeSignature.check(calculator, satisfies: requirement)
+        }
+        // And it does pass a requirement it meets, so the refusal above is a real answer.
+        try CodeSignature.check(calculator, satisfies: "identifier \"com.apple.calculator\" and anchor apple")
     }
 }

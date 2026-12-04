@@ -4,7 +4,8 @@ import AppKit
 import Observation
 
 /// Asks GitHub, at most once a day, whether a newer release of Gapir exists, and remembers
-/// the answer. It only tells the user: downloading and installing stay in their hands.
+/// the answer. A newer one is handed to `UpdateInstaller`, which gets it ready; installing it
+/// is always the user's decision.
 ///
 /// The request carries nothing about the user or the Mac beyond what any web request does
 /// (the address it comes from), and it can be turned off in Settings.
@@ -21,6 +22,9 @@ final class UpdateChecker {
     }
 
     private(set) var status: Status = .unknown
+
+    /// Downloads, checks and installs what this finds.
+    let installer = UpdateInstaller()
 
     var availableVersion: ReleaseVersion? {
         if case .available(let version) = status { version } else { nil }
@@ -44,6 +48,8 @@ final class UpdateChecker {
     }
 
     private static let interval: TimeInterval = 24 * 60 * 60
+    /// After a check that got no answer (no network, for instance).
+    private static let retryInterval: TimeInterval = 60 * 60
 
     private enum Key {
         static let lastCheck = "lastUpdateCheck"
@@ -66,6 +72,12 @@ final class UpdateChecker {
 
     /// Starts the daily check, and follows the setting from then on.
     func start() {
+        if settings.checksForUpdates, let known = availableVersion {
+            // Found before the last quit: get it ready quietly, the daily check will ask.
+            installer.prepare(known, announce: false)
+        } else {
+            installer.removeLeftovers(keeping: nil)
+        }
         reschedule()
         watchSetting()
     }
@@ -75,11 +87,14 @@ final class UpdateChecker {
         guard status != .checking, let repository = Self.repository, let current = Self.currentVersion else { return }
         let before = status
         status = .checking
-        defaults.set(Date(), forKey: Key.lastCheck)
         do {
-            if let version = try await Self.latestVersion(of: repository, current: current) {
+            let newer = try await Self.latestVersion(of: repository, current: current)
+            // Only an answer counts as a check: after a failure the next try comes sooner.
+            defaults.set(Date(), forKey: Key.lastCheck)
+            if let version = newer {
                 defaults.set(version.description, forKey: Key.knownVersion)
                 status = .available(version)
+                installer.prepare(version, announce: true)
             } else {
                 defaults.removeObject(forKey: Key.knownVersion)
                 status = .upToDate
@@ -93,6 +108,11 @@ final class UpdateChecker {
     func openReleasesPage() {
         guard let page = Self.releasesPage else { return }
         NSWorkspace.shared.open(page)
+    }
+
+    /// The page with the notes of `version`.
+    func notesPage(for version: ReleaseVersion) -> URL? {
+        Self.repository.flatMap { ReleaseLocation(repository: $0, version: version) }?.page
     }
 
     // MARK: Schedule
@@ -110,7 +130,9 @@ final class UpdateChecker {
                 let due = last.addingTimeInterval(Self.interval).timeIntervalSinceNow
                 if due <= 0 {
                     await self.checkNow()
-                    try? await Task.sleep(for: .seconds(Self.interval))
+                    let answered = self.defaults.object(forKey: Key.lastCheck) as? Date ?? .distantPast
+                    let wait = answered > last ? Self.interval : Self.retryInterval
+                    try? await Task.sleep(for: .seconds(wait))
                 } else {
                     try? await Task.sleep(for: .seconds(due))
                 }
@@ -142,17 +164,23 @@ final class UpdateChecker {
     private nonisolated static func latestVersion(
         of repository: String, current: ReleaseVersion
     ) async throws -> ReleaseVersion? {
-        guard let url = URL(string: "https://api.github.com/repos/\(repository)/releases/latest") else {
+        guard let url = URL(string: "https://github.com/\(repository)/releases/latest") else {
             throw URLError(.badURL)
         }
+        // Only where the address leads is of interest, so the page itself is not fetched.
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
-        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        request.httpMethod = "HEAD"
         request.setValue("Gapir/\(current)", forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await session.data(for: request)
-        switch (response as? HTTPURLResponse)?.statusCode {
-        case 200: return try LatestRelease.decode(data).update(over: current)
-        case 404: return nil  // no release published yet
-        default: throw URLError(.badServerResponse)
+        let (_, response) = try await session.data(for: request)
+        guard let answer = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        switch answer.statusCode {
+        case 200:
+            // Not a release's page: nothing has been released yet.
+            return answer.url.flatMap(LatestRelease.init(page:))?.update(over: current)
+        case 404:
+            return nil
+        default:
+            throw URLError(.badServerResponse)
         }
     }
 }

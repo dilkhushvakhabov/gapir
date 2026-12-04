@@ -29,8 +29,9 @@ işlaydi: hisob yöq, server yöq, ovozingiz heç qayerga yuborilmaydi.
 - **Xalaqit bermaydi.** Tugmani bosmaguningizça ekranda heç narsa körinmaydi. Kapsula heç qaçon
   klaviatura fokusini olmaydi va siçqonça bosişlarini tösmaydi.
 - **Maxfiy.** Gapir internetdan faqat ikki narsa uçun foydalanadi: siz söraganingizda modelni
-  yuklab oliş va kuniga bir marta GitHub’dan yangi versiya bor-yöqligini söraş (buni öçirib
-  qöyiş mumkin).
+  yuklab oliş va özini GitHub’dan yangilab turiş (buni öçirib qöyiş mumkin).
+- **Özi yangilanadi.** Yangi versiya orqa fonda yuklab olinadi va tekşiriladi; bitta tugma
+  bilan örnatiladi va Gapir qayta oçiladi.
 - **Tizimga xos.** Swift 6, SwiftUI va AppKit, uçinçi tomon Swift kutubxonalarisiz. macOS 26 va
   undan yangisida Liquid Glass.
 
@@ -77,7 +78,7 @@ Sozlamalar, Gapir haqida va Çiqiş bor.
 | Model | Boşqa modelni yuklab oliş yoki öz faylingizni tanlaş; qaysi yozuvlarni taniş; beam search |
 | Kapsula | Pastda, Dock ustida yoki tepada |
 | Interfeys | Özbekça yoki inglizça; tizimga kirganda işga tuşiriş |
-| Yangilaniş | Kuniga bir marta yangi versiya tekşiriladi (öçirib qöyiş mumkin). Yangi versiya çiqsa, menyuda körinadi va yuklab oliş sahifasi oçiladi |
+| Yangilaniş | Kuniga bir marta yangi versiya tekşiriladi (öçirib qöyiş mumkin). Yangi versiya yuklab olinadi va tekşiriladi, keyin Gapir söraydi: “Örnatiş va qayta oçiş” yoki “Keyinroq” |
 
 ### Özbekça imlo
 
@@ -101,9 +102,14 @@ Gapir nimani saqlaydi: sozlamalaringizni va yuklab olingan modellarni
 (`~/Library/Application Support/Gapir/models/`). Yozuvlar faqat xotirada turadi, oxirgi matn
 ham ilova yopilgunça xotirada saqlanadi. Analitika yöq.
 
-Gapir kuniga bir marta GitHub’dan oxirgi reliz raqamini söraydi. Bu sörovda siz yoki
-Mac’ingiz haqida heç narsa yuborilmaydi, heç narsa özi yuklanmaydi va örnatilmaydi; uni
-Sozlamalar › Umumiy bölimida öçirib qöyiş mumkin.
+Gapir kuniga bir marta GitHub’dan oxirgi reliz raqamini söraydi va u yangiroq bölsa, uni
+yuklab oladi. Bu sörovlarda siz yoki Mac’ingiz haqida heç narsa yuborilmaydi. Sizdan
+söramasdan heç narsa örnatilmaydi; hammasini Sozlamalar › Umumiy bölimida öçirib qöyiş mumkin.
+
+Yuklab olingan versiya faqat macOS uni tasdiqlasa örnatiladi: bu Gapir ekani, özgartirilmagani
+va işlab turgan nusxa bilan bir xil Developer ID bilan imzolangani. Agar örnatilgan nusxa özini
+almaştira olmasa (manba koddan yiğilgan yoki yoziş mumkin bölmagan papkada tursa), u faqat yangi
+versiya haqida xabar beradi va uning sahifasini oçadi.
 
 ## Manba koddan yiğiş
 

@@ -39,24 +39,65 @@ struct ReleaseVersion: Comparable, Sendable, CustomStringConvertible {
     static func == (lhs: Self, rhs: Self) -> Bool { !(lhs < rhs) && !(rhs < lhs) }
 }
 
-/// The part of GitHub's "latest release" answer that Gapir reads: the tag, and nothing else.
-/// In particular no link from the answer is ever opened.
-struct LatestRelease: Decodable, Equatable, Sendable {
+/// The latest release, as GitHub's website names it.
+///
+/// `https://github.com/<owner>/<name>/releases/latest` leads on to the release's own page,
+/// `…/releases/tag/<tag>`, and the tag is read from that address. Nothing else is taken from
+/// the answer, and this is the website, not GitHub's API: the API allows an address on the
+/// network only 60 questions an hour, which the people sharing it can use up between them.
+struct LatestRelease: Equatable, Sendable {
     let tagName: String
 
-    enum CodingKeys: String, CodingKey {
-        case tagName = "tag_name"
+    /// Nil for any address that is not a release's page: for instance `…/releases`, where
+    /// "latest" leads while nothing has been released.
+    init?(page: URL) {
+        let parts = page.pathComponents
+        guard page.scheme == "https", page.host() == "github.com",
+              parts.count == 6, parts[0] == "/", parts[3] == "releases", parts[4] == "tag",
+              !parts[5].isEmpty else { return nil }
+        tagName = parts[5]
     }
 
     var version: ReleaseVersion? { ReleaseVersion(tagName) }
-
-    static func decode(_ data: Data) throws -> LatestRelease {
-        try JSONDecoder().decode(LatestRelease.self, from: data)
-    }
 
     /// The release's version if it is newer than the one running.
     func update(over current: ReleaseVersion) -> ReleaseVersion? {
         guard let version, version > current else { return nil }
         return version
+    }
+}
+
+/// Where a release's files are, by the convention the release script and the README set: the
+/// tag is `v` and the version, the disk image is `Gapir-<version>.dmg`.
+///
+/// The addresses are built here from the version alone. A link that comes from the network is
+/// never opened or downloaded.
+struct ReleaseLocation: Equatable, Sendable {
+    let repository: String
+    let version: ReleaseVersion
+
+    /// Nil unless `repository` looks like "owner/name".
+    init?(repository: String, version: ReleaseVersion) {
+        let parts = repository.split(separator: "/", omittingEmptySubsequences: false)
+        let allowed = { (part: Substring) in
+            !part.isEmpty && part != "." && part != ".."
+                && part.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" || $0 == ".") }
+        }
+        guard parts.count == 2, parts.allSatisfy(allowed) else { return nil }
+        self.repository = repository
+        self.version = version
+    }
+
+    var tag: String { "v\(version)" }
+
+    var diskImageName: String { "Gapir-\(version).dmg" }
+
+    /// The release's page, with its notes.
+    var page: URL? {
+        URL(string: "https://github.com/\(repository)/releases/tag/\(tag)")
+    }
+
+    var diskImage: URL? {
+        URL(string: "https://github.com/\(repository)/releases/download/\(tag)/\(diskImageName)")
     }
 }

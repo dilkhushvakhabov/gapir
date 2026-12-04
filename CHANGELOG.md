@@ -2,6 +2,15 @@
 
 Notable changes to Gapir. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.1.1 - 2026-12-04
+
+- Gapir now updates itself: a new version is downloaded and checked in the background, and a
+  window offers “Install and Relaunch” or “Later”. An update is installed only if it is signed
+  with the same Developer ID as the copy that is running.
+- The check for a new version no longer uses GitHub's API, whose hourly limit is shared by
+  everyone behind the same network address and could make the check fail.
+- After a check that got no answer, the next try comes in an hour rather than a day.
+
 ## 0.1.0 - 2026-12-04
 
 The first public release.

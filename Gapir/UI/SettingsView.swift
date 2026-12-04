@@ -115,17 +115,24 @@ private struct GeneralSettingsTab: View {
             Section {
                 Toggle("Yangilanişlarni avtomatik tekşiriş", isOn: $settings.checksForUpdates)
                 LabeledContent {
-                    if updates.availableVersion != nil {
-                        Button("Yuklab oliş") { updates.openReleasesPage() }
-                    } else {
-                        Button("Hozir tekşiriş") { Task { await updates.checkNow() } }
-                            .disabled(updates.status == .checking)
+                    switch updates.installer.phase {
+                    case .ready, .installing:
+                        Button("Örnatiş…") { AppEnvironment.shared.windows.showUpdate(byUser: true) }
+                    case .preparing:
+                        ProgressView().controlSize(.small)
+                    case .idle, .failed, .unsupported:
+                        if updates.availableVersion != nil {
+                            Button("Yuklab oliş") { updates.openReleasesPage() }
+                        } else {
+                            Button("Hozir tekşiriş") { Task { await updates.checkNow() } }
+                                .disabled(updates.status == .checking)
+                        }
                     }
                 } label: {
                     updateStatus
                 }
             } footer: {
-                Text("Kuniga bir marta GitHub’dan yangi versiya bor-yöqligi söraladi; boşqa heç narsa yuborilmaydi. Yangilaniş özi örnatilmaydi.")
+                Text("Kuniga bir marta GitHub’dan yangi versiya bor-yöqligi söraladi; boşqa heç narsa yuborilmaydi. Yangi versiya özi yuklab olinadi, lekin örnatişdan oldin sizdan söraladi.")
             }
         }
         .formStyle(.grouped)
@@ -137,6 +144,19 @@ private struct GeneralSettingsTab: View {
 
     @ViewBuilder
     private var updateStatus: some View {
+        switch updates.installer.phase {
+        case .preparing:
+            Text("Yangilaniş yuklab olinmoqda…").foregroundStyle(.secondary)
+        case .ready(let version), .installing(let version):
+            Label("Yangi versiya tayyor: \(version.description)", systemImage: "arrow.down.circle.fill")
+                .foregroundStyle(.tint)
+        case .idle, .failed, .unsupported:
+            checkStatus
+        }
+    }
+
+    @ViewBuilder
+    private var checkStatus: some View {
         switch updates.status {
         case .unknown:
             Text("Versiya \(UpdateChecker.currentVersion?.description ?? "?")")
@@ -171,11 +191,7 @@ private struct GeneralSettingsTab: View {
     }
 
     private func relaunch() {
-        let configuration = NSWorkspace.OpenConfiguration()
-        configuration.createsNewApplicationInstance = true
-        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration) { _, _ in
-            Task { @MainActor in NSApp.terminate(nil) }
-        }
+        AppRelaunch.relaunch()
     }
 }
 

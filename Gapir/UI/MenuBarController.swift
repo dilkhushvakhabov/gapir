@@ -122,10 +122,22 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         if !environment.isFullySetUp {
             menu.addItem(item(String(localized: "Sozlaşni yakunlaş…"), #selector(openOnboarding)))
         }
-        if let version = environment.updates.availableVersion {
-            let update = item(String(localized: "Yangi versiya bor: \(version.description)"), #selector(openUpdate))
-            update.image = NSImage(systemSymbolName: "arrow.down.circle", accessibilityDescription: nil)
-            menu.addItem(update)
+        switch environment.updates.installer.phase {
+        case .ready(let version), .installing(let version):
+            let install = item(String(localized: "\(version.description) versiyasini örnatiş…"), #selector(openUpdateWindow))
+            install.image = NSImage(systemSymbolName: "arrow.down.circle.fill", accessibilityDescription: nil)
+            menu.addItem(install)
+        case .preparing:
+            let preparing = NSMenuItem(title: String(localized: "Yangilaniş yuklab olinmoqda…"), action: nil, keyEquivalent: "")
+            preparing.isEnabled = false
+            menu.addItem(preparing)
+        case .idle, .failed, .unsupported:
+            // This copy does not install updates itself: the page is where to get one.
+            if let version = environment.updates.availableVersion {
+                let update = item(String(localized: "Yangi versiya bor: \(version.description)"), #selector(openUpdate))
+                update.image = NSImage(systemSymbolName: "arrow.down.circle", accessibilityDescription: nil)
+                menu.addItem(update)
+            }
         }
 
         menu.addItem(.separator())
@@ -222,6 +234,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     @objc private func openUpdate() {
         environment.updates.openReleasesPage()
+    }
+
+    @objc private func openUpdateWindow() {
+        environment.windows.showUpdate(byUser: true)
     }
 
     @objc private func quit() {
