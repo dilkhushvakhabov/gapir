@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Wrong words in the transcript
+    url: https://github.com/dkaraush/tinyasr/issues
+    about: Recognition quality comes from the tinyasr models. Report it there.

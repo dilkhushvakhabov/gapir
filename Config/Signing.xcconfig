@@ -1,0 +1,15 @@
+// Code signing for the Gapir app.
+//
+// Default: ad-hoc ("sign to run locally"), which builds on any Mac with no Apple account.
+// The catch: macOS ties Accessibility / Input Monitoring / Microphone grants to the code
+// signature, and an ad-hoc signature changes on every rebuild, so the grants are lost each time.
+//
+// To keep them across rebuilds, sign with a real identity: run scripts/setup-signing.sh once.
+// It writes Config/Local.xcconfig (not committed), which overrides the values below.
+
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = -
+DEVELOPMENT_TEAM =
+PROVISIONING_PROFILE_SPECIFIER =
+
+#include? "Local.xcconfig"

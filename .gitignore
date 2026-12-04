@@ -1,0 +1,27 @@
+# macOS
+.DS_Store
+
+# Xcode: the project is generated from project.yml (xcodegen generate)
+*.xcodeproj
+xcuserdata/
+DerivedData/
+build/
+dist/
+*.xcresult
+
+# tinyasr build output (scripts/build-tinyasr.sh)
+Vendor/tinyasr-build/
+
+# Local signing override (scripts/setup-signing.sh)
+Config/Local.xcconfig
+
+# Models are downloaded on first run; never commit them
+*.tzf
+*.tzf.gz
+*.onnx
+*.onnx.gz
+!Vendor/tinyasr/**
+
+# Swift Package Manager
+.build/
+.swiftpm/

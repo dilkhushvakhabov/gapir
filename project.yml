@@ -1,0 +1,148 @@
+# Gapir: project definition for XcodeGen (https://github.com/yonaskolb/XcodeGen).
+# Regenerate the Xcode project with:  xcodegen generate
+name: Gapir
+
+options:
+  bundleIdPrefix: uz.gapir
+  deploymentTarget:
+    macOS: "14.0"
+  # Uzbek (Latin) is the source language; English is the second localization.
+  developmentLanguage: uz
+  createIntermediateGroups: true
+  groupSortPosition: top
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # tinyasr is built for Apple Silicon only.
+    ARCHS: arm64
+    SWIFT_EMIT_LOC_STRINGS: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+    # The tinyasr build phase runs cargo, which reads outside the sandbox.
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    DEAD_CODE_STRIPPING: YES
+    # `import TinyASR`: scripts/build-tinyasr.sh stages the header, module map and archive here.
+    SWIFT_INCLUDE_PATHS: $(SRCROOT)/Vendor/tinyasr-build/include
+    LIBRARY_SEARCH_PATHS: $(inherited) $(SRCROOT)/Vendor/tinyasr-build
+  configs:
+    Debug:
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
+      SWIFT_OPTIMIZATION_LEVEL: -Onone
+    Release:
+      SWIFT_OPTIMIZATION_LEVEL: -O
+      SWIFT_COMPILATION_MODE: wholemodule
+
+targets:
+  Gapir:
+    type: application
+    platform: macOS
+    sources:
+      - path: Gapir
+        excludes:
+          - "**/.DS_Store"
+    configFiles:
+      Debug: Config/Signing.xcconfig
+      Release: Config/Signing.xcconfig
+    info:
+      path: Gapir/Resources/Info.plist
+      properties:
+        CFBundleDisplayName: Gapir
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # Menu bar app: no Dock icon, no app menu.
+        LSUIElement: true
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        LSApplicationCategoryType: public.app-category.productivity
+        # "owner/name" on GitHub: where the app looks for a newer release, and the page it
+        # opens to download one. A fork puts its own repository here.
+        GapirRepository: dilkhushvakhabov/gapir
+        # Recognition needs about 150 MB of working memory for a moment. malloc would keep
+        # those freed blocks cached for reuse (still counted as the app's memory) although the
+        # next dictation may be an hour away; without the cache they go back to the system at
+        # once. Measured: 131 MB → 78 MB idle after a short dictation, 281 MB → 83 MB after a
+        # long one, with no change in speed. Applies to launches from Finder and at login.
+        LSEnvironment:
+          MallocLargeCache: "0"
+        NSMicrophoneUsageDescription: Gapir nutqingizni matnga aylantiriş uçun mikrofondan foydalanadi. Ovoz kompyuteringizdan taşqariga çiqmaydi.
+        NSHumanReadableCopyright: GPL-3.0-or-later. tinyasr © dkaraush.
+    entitlements:
+      path: Gapir/Resources/Gapir.entitlements
+      properties:
+        # Required by the Hardened Runtime to record from the microphone.
+        com.apple.security.device.audio-input: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: uz.gapir.Gapir
+        PRODUCT_NAME: Gapir
+        GENERATE_INFOPLIST_FILE: NO
+        # Not sandboxed (event taps and posting keystrokes do not work there), but hardened.
+        ENABLE_HARDENED_RUNTIME: YES
+        ENABLE_APP_SANDBOX: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        COMBINE_HIDPI_IMAGES: YES
+    dependencies:
+      - target: TinyASR
+    scheme:
+      testTargets:
+        - GapirTests
+
+  # Logic tests. They compile the files under test directly, so no app is launched.
+  GapirTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: Tests/GapirTests
+      - path: Gapir/ASR/ASREngine.swift
+      - path: Gapir/ASR/Gzip.swift
+      - path: Gapir/ASR/ModelCatalog.swift
+      - path: Gapir/Output/TextPostProcessor.swift
+      - path: Gapir/Output/TextChunker.swift
+      - path: Gapir/Audio/LevelMeter.swift
+      - path: Gapir/Hotkey/HotkeyStateMachine.swift
+      - path: Gapir/UI/TranscriptTicker.swift
+      - path: Gapir/Updates/ReleaseVersion.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: uz.gapir.GapirTests
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+    dependencies:
+      - target: TinyASR
+
+  # Command-line check of the tinyasr binding: transcribes audio files.
+  gapir-cli:
+    type: tool
+    platform: macOS
+    sources:
+      - path: Tools/gapir-cli
+      - path: Gapir/ASR/ASREngine.swift
+      - path: Gapir/ASR/Gzip.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: uz.gapir.cli
+        PRODUCT_NAME: gapir-cli
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+    dependencies:
+      - target: TinyASR
+
+# The Rust library, built by cargo. Every target that imports TinyASR depends on this, so a
+# fresh checkout builds with nothing but `xcodegen generate` and Xcode's Run button.
+aggregateTargets:
+  TinyASR:
+    buildScripts:
+      - name: Build tinyasr
+        shell: /bin/bash
+        script: |
+          "$SRCROOT/scripts/build-tinyasr.sh"
+        # cargo does its own up-to-date check, so always run.
+        basedOnDependencyAnalysis: false
+        outputFiles:
+          - $(SRCROOT)/Vendor/tinyasr-build/libtinyasr.a
+          - $(SRCROOT)/Vendor/tinyasr-build/include/tinyasr.h
+          - $(SRCROOT)/Vendor/tinyasr-build/include/module.modulemap

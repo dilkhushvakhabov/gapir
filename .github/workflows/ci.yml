@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Build and test
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Tools
+        id: tools
+        run: |
+          xcodebuild -version
+          brew install xcodegen
+          rustup target add aarch64-apple-darwin
+          echo "tinyasr=$(git -C Vendor/tinyasr rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      # The Rust library takes most of a cold build; it only changes with the submodule.
+      - name: Cache the tinyasr build
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            Vendor/tinyasr/target
+          key: tinyasr-${{ runner.os }}-${{ steps.tools.outputs.tinyasr }}
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      - name: Build and test
+        run: |
+          set -o pipefail
+          xcodebuild -project Gapir.xcodeproj -scheme Gapir \
+            -destination 'platform=macOS,arch=arm64' -derivedDataPath build test
+
+      - name: Check the string catalog
+        run: scripts/check-strings.py

@@ -1,0 +1,51 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Gapir version
+      description: Menu bar › About Gapir
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Mac and macOS
+      placeholder: "MacBook Air M2, macOS 26.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where is the problem
+      options:
+        - Hotkey
+        - Recording or microphone
+        - Recognition (model, language)
+        - Typing the text into an app
+        - Capsule or animation
+        - Settings, onboarding or permissions
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: target
+    attributes:
+      label: For typing problems, the app the text was going into
+      description: And the typing method in Settings › General (keystrokes or paste).
+      placeholder: "Telegram, keystrokes"
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Screenshots, the model and language in use, what you said (nothing private, please).
